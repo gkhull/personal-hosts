@@ -7,6 +7,11 @@
 @@||ghome.arpa^
 @@||phome.arpa^
 
+
+# allow users to select Amazon sponsored items
+@@||aan.amazon.com^
+
+
 # doh entries
 @@||cloudflare-gateway.com^
 @@||dns.google^
