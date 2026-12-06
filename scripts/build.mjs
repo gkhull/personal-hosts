@@ -3,7 +3,7 @@
 //   1. Download every list named in sources.txt into ./temp
 //   2. Parse hosts, plain-domain and ||domain^ lists into a set of domains
 //   3. Remove every domain covered by the whitelist (domain or any parent domain listed)
-//   4. Add every domain from the blacklist
+//   4. Add every domain from the blacklist that is not covered by the whitelist
 //   5. Write dist/blacklist.txt (and dist/index.html)
 // No runtime dependencies: uses Node's built-in fetch, fs, and net modules.
 
@@ -50,7 +50,7 @@ async function readInput(spec) {
 // so cosmetic rules such as "##.ad" survive.
 function cleanLines(text) {
   return text
-    .replace(/^﻿/, '')
+    .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('!') && !/^#(\s|$)/.test(l));
@@ -200,14 +200,25 @@ async function main() {
     }
   }
 
-  // 4. Blacklist: add every listed domain. Blacklist wins over whitelist when both match.
+  // 4. Blacklist: add every listed domain that the whitelist does not cover.
+  // Whitelist wins over blacklist, so whitelisted entries are skipped here.
   const bl = parseList(await readInput(INPUTS.blacklist));
-  const conflicts = [];
+  const skipped = [];
   for (const d of bl.domains) {
-    if (isAllowed(d, allow)) conflicts.push(d);
+    if (isAllowed(d, allow)) {
+      skipped.push(d);
+      continue;
+    }
     blocked.add(d);
   }
-  bl.passthrough.forEach((l) => passthrough.add(l));
+  for (const line of bl.passthrough) {
+    const host = ADBLOCK_HOST_PREFIX_RE.exec(line)?.[1]?.toLowerCase();
+    if (host && isAllowed(host, allow)) {
+      skipped.push(line);
+      continue;
+    }
+    passthrough.add(line);
+  }
 
   // 5. Write output.
   const domainRules = [...blocked].sort().map((d) => `||${d}^`);
@@ -221,6 +232,7 @@ async function main() {
     `! Whitelist entries: ${allow.size}; blacklist entries: ${bl.domains.size}`,
     `! Domain rules: ${domainRules.length}; other rules: ${otherRules.length}`,
     `! Removed by whitelist: ${removedByAllow} domains, ${removedPassthrough} rules`,
+    `! Skipped blacklist entries (whitelisted): ${skipped.length}`,
     '!',
   ];
 
@@ -240,9 +252,9 @@ async function main() {
   );
 
   if (sourceAllowRules) log(`Ignored ${sourceAllowRules} allow rules found inside source lists (use whitelist.txt instead).`);
-  if (conflicts.length) {
-    log(`Warning: ${conflicts.length} blacklisted domain(s) also match the whitelist; blacklist kept:`);
-    conflicts.slice(0, 20).forEach((d) => log(`  - ${d}`));
+  if (skipped.length) {
+    log(`Skipped ${skipped.length} blacklist entr${skipped.length === 1 ? 'y' : 'ies'} covered by the whitelist:`);
+    skipped.slice(0, 20).forEach((d) => log(`  - ${d}`));
   }
   log(`Done: ${domainRules.length} domain rules, ${otherRules.length} other rules -> dist/blacklist.txt`);
 }
