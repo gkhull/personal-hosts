@@ -7,8 +7,8 @@
 @@||ghome.arpa^
 @@||phome.arpa^
 
-@@||mask.iCloud.com
-@@||mask-h2.iCloud.com
+@@||mask.icloud.com
+@@||mask-h2.icloud.com
 
 
 # allow users to select Amazon sponsored items
